@@ -103,9 +103,54 @@ jobs:
           name: FilmCraft-Plus-macos-intel
           path: FilmCraft-Plus-macos-intel.dmg
 
+  macos-apple-silicon:
+    # MacBooks and Macs with an M chip (M1 to M5): a native build, no Rosetta
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      # every M chip has at least what the M1 has
+      RUSTFLAGS: "-C target-cpu=apple-m1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fonts (Japanese UI / titles)
+        run: |
+          git clone --depth 1 https://github.com/storytold/craft-fonts ../craft-fonts || true
+          if [ -d ../craft-fonts ]; then echo "CRAFT_FONTS_DIR=$(cd ../craft-fonts && pwd)" >> "$GITHUB_ENV"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: plus-macos-apple-m1
+      - name: Build
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/whisper --target aarch64-apple-darwin
+      - name: Package (FilmCraft.app on a DMG, ad-hoc signed)
+        run: |
+          packaging/macos/package.sh --arch aarch64 --skip-build
+          cp dist/release/filmcraft-*-macos-aarch64.dmg FilmCraft-Plus-macos-apple-silicon.dmg
+      - name: Look Builder on Metal (reported in the release notes, does not stop the build)
+        run: |
+          set +e
+          cargo test --release --locked -p filmcraft-gpu --lib --target aarch64-apple-darwin -- look_builder the_effect_shader --nocapture > metal.log 2>&1
+          code=$?
+          {
+            echo "Look Builder auf Metal (Apple-Grafik des Build-Servers): $([ $code -eq 0 ] && echo bestanden || echo "FEHLGESCHLAGEN ($code)")"
+            grep -E "look builder|no GPU adapter|no effect stage|test result|panicked|^error" metal.log | sort -u | head -20
+          } > metal-test.txt
+          cat metal-test.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FilmCraft-Plus-macos-apple-silicon
+          path: |
+            FilmCraft-Plus-macos-apple-silicon.dmg
+            metal-test.txt
+
   release:
     if: github.event_name == 'push'
-    needs: [windows, macos]
+    needs: [windows, macos, macos-apple-silicon]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -117,8 +162,21 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete plus-latest --yes --cleanup-tag || true
-          gh release create plus-latest FilmCraft-Plus-windows-x64.zip FilmCraft-Plus-macos-intel.dmg \
+          {
+            echo "Automatischer Build von ${GITHUB_SHA::7}."
+            echo
+            echo "- **Windows:** ZIP entpacken und 'FilmCraft Plus.exe' starten."
+            echo "- **Mac mit M-Chip (M1 bis M5):** FilmCraft-Plus-macos-apple-silicon.dmg"
+            echo "- **Mac mit Intel:** FilmCraft-Plus-macos-intel.dmg"
+            echo
+            echo "macOS: DMG öffnen, FilmCraft in Programme ziehen, beim ersten Start Rechtsklick ▸ Öffnen."
+            echo
+            echo '```'
+            cat metal-test.txt 2>/dev/null || echo "kein Metal-Test"
+            echo '```'
+          } > notes.md
+          gh release create plus-latest FilmCraft-Plus-windows-x64.zip FilmCraft-Plus-macos-intel.dmg FilmCraft-Plus-macos-apple-silicon.dmg \
             --target "$GITHUB_SHA" \
             --title "FilmCraft Plus (neuester Stand)" \
-            --notes "Automatischer Build von ${GITHUB_SHA::7}. Windows: ZIP entpacken und 'FilmCraft Plus.exe' starten. macOS (Intel): DMG öffnen, FilmCraft in Programme ziehen, beim ersten Start Rechtsklick ▸ Öffnen." \
+            --notes-file notes.md \
             --prerelease

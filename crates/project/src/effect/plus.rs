@@ -26,6 +26,13 @@ const MUSIC: &[&str] = &[PLUS_TOP, "Music"];
 const PORTRAIT: &[&str] = &[PLUS_TOP, "Portrait"];
 const REELS: &[&str] = &[PLUS_TOP, "Reels & Shorts"];
 const ANIMATION: &[&str] = &[PLUS_TOP, "Animation"];
+const KICK: &[&str] = &[PLUS_TOP, "Kick"];
+/// Pixel Sort: the lines that are sorted.
+pub const SORT_DIRECTIONS: &[&str] = &["Horizontal", "Vertical"];
+/// Heat Vision: the camera it imitates.
+pub const VISION_MODES: &[&str] = &["Thermal", "Night Vision", "X-Ray", "Infrared Film"];
+/// LED Wall: the shape of one light.
+pub const LED_SHAPES: &[&str] = &["Round", "Square", "RGB Stripes"];
 /// Draw On: how the lines of the picture are found.
 pub const INK_KINDS: &[&str] = &["Auto", "Transparency", "Dark Lines", "Light Lines"];
 /// Draw On: where the drawing starts.
@@ -231,6 +238,125 @@ fn animate_in_out() -> EffectDef {
     )
 }
 
+/// Glitch Hit: short digital breakdowns (torn lines, shifted blocks, split colours), at random
+/// or on the beat.
+fn glitch_hit() -> EffectDef {
+    let mut ps = vec![
+        fs("amount", "Amount", 100.0, (0.0, 300.0), (0.0, 200.0), "%", 0),
+        b("always", "Always On", false),
+        fs("rate", "Hits per Second", 1.5, (0.05, 30.0), (0.2, 8.0), "", 2),
+        fs("length", "Hit Length", 0.12, (0.01, 10.0), (0.02, 1.0), "s", 2),
+        pct("tear", "Line Tears", 60.0),
+        pct("blocks", "Block Shift", 50.0),
+        pct("split", "Colour Split", 60.0),
+        pct("crush", "Colour Crush", 30.0),
+        pct("lines", "Scan Lines", 20.0),
+        seed(),
+    ];
+    ps.extend(music_sync(0));
+    video("glitch_hit", "Glitch Hit", KICK, ps)
+}
+
+/// Warp Zoom: the picture punches towards the camera with streaks from the centre.
+fn warp_zoom() -> EffectDef {
+    let mut ps = vec![
+        fs("amount", "Amount", 100.0, (0.0, 300.0), (0.0, 200.0), "%", 0),
+        fs("zoom", "Zoom", 12.0, (0.0, 80.0), (0.0, 40.0), "%", 1),
+        pct("streaks", "Streaks", 60.0),
+        pct("fringe", "Colour Fringe", 35.0),
+        pt("center", "Centre", f64::NAN, f64::NAN),
+        b("start_hit", "Hit at Clip Start", true),
+        fs("decay", "Hit Length", 0.3, (0.02, 10.0), (0.05, 2.0), "s", 2),
+    ];
+    ps.extend(music_sync(0));
+    video("warp_zoom", "Warp Zoom", KICK, ps)
+}
+
+/// VHS Tape: a worn video cassette.
+fn vhs_tape() -> EffectDef {
+    video(
+        "vhs_tape",
+        "VHS Tape",
+        KICK,
+        vec![
+            fs("amount", "Amount", 100.0, (0.0, 200.0), (0.0, 200.0), "%", 0),
+            pct("bleed", "Colour Bleed", 60.0),
+            pct("soft", "Softness", 40.0),
+            pct("wobble", "Wobble", 30.0),
+            pct("tracking", "Tracking Errors", 40.0),
+            pct("noise", "Tape Noise", 35.0),
+            pct("lines", "Scan Lines", 30.0),
+            pct("fade", "Washed Out", 25.0),
+            seed(),
+        ],
+    )
+}
+
+/// Pixel Sort: streaks of pixels fall into order by brightness.
+fn pixel_sort() -> EffectDef {
+    video(
+        "pixel_sort",
+        "Pixel Sort",
+        KICK,
+        vec![
+            ch("direction", "Direction", SORT_DIRECTIONS, 1),
+            pct("low", "From Brightness", 25.0),
+            pct("high", "To Brightness", 80.0),
+            pct("length", "Longest Streak", 100.0),
+            b("reverse", "Brightest First", false),
+            pct("mix", "Mix", 100.0),
+        ],
+    )
+}
+
+/// Heat Vision: thermal camera, night vision, X-ray and infrared film looks.
+fn heat_vision() -> EffectDef {
+    video(
+        "heat_vision",
+        "Heat Vision",
+        KICK,
+        vec![
+            ch("mode", "Camera", VISION_MODES, 0),
+            pct("mix", "Mix", 100.0),
+            fs("contrast", "Contrast", 20.0, (-100.0, 100.0), (-100.0, 100.0), "%", 0),
+            pct("noise", "Sensor Noise", 30.0),
+            seed(),
+        ],
+    )
+}
+
+/// LED Wall: the picture shown on a wall of lights.
+fn led_wall() -> EffectDef {
+    video(
+        "led_wall",
+        "LED Wall",
+        KICK,
+        vec![
+            fs("size", "Light Size", 16.0, (3.0, 400.0), (4.0, 80.0), "", 1),
+            ch("shape", "Shape", LED_SHAPES, 0),
+            pct("gap", "Gap", 25.0),
+            pct("glow", "Glow", 30.0),
+            fs("brightness", "Brightness", 130.0, (0.0, 400.0), (50.0, 250.0), "%", 0),
+        ],
+    )
+}
+
+/// Kaleidoscope: the picture mirrored around a point.
+fn kaleidoscope() -> EffectDef {
+    video(
+        "mirror_kaleidoscope",
+        "Mirror Kaleidoscope",
+        KICK,
+        vec![
+            fs("segments", "Mirrors", 6.0, (2.0, 32.0), (2.0, 16.0), "", 0),
+            fs("rotation", "Rotation", 0.0, (-36000.0, 36000.0), (-180.0, 180.0), "°", 1),
+            fs("spin", "Spin", 0.0, (-720.0, 720.0), (-180.0, 180.0), "°/s", 1),
+            fs("zoom", "Zoom", 100.0, (10.0, 1000.0), (50.0, 300.0), "%", 0),
+            pt("center", "Centre", f64::NAN, f64::NAN),
+        ],
+    )
+}
+
 /// The timing shared by the animation effects: they start with the clip.
 fn drawing_time(duration: f64) -> Vec<ParamDef> {
     vec![
@@ -358,7 +484,7 @@ fn studio_light() -> EffectDef {
 }
 
 /// The Plus effects that follow the music (they carry the Music Sync group).
-pub const MUSIC_SYNCED: &[&str] = &["organic_shake", "flicker_stack", "beat_pulse"];
+pub const MUSIC_SYNCED: &[&str] = &["organic_shake", "flicker_stack", "beat_pulse", "glitch_hit", "warp_zoom"];
 
 /// AVKO Spectrum: an audio spectrum of "Plattenbau" towers (each band a tower of window blocks,
 /// antennas as falling peaks, a street underneath), weighted to sub, kick and snare, which also
@@ -494,6 +620,13 @@ pub(super) fn defs() -> Vec<EffectDef> {
         draw_on(),
         marker(),
         chart(),
+        glitch_hit(),
+        warp_zoom(),
+        vhs_tape(),
+        pixel_sort(),
+        heat_vision(),
+        led_wall(),
+        kaleidoscope(),
     ];
     for d in &mut v {
         d.accelerated = false;

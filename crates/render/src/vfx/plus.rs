@@ -146,6 +146,12 @@ fn beat_clock(e: &EffectInstance, cx: &FxCtx) -> Option<BeatClock> {
     Some(BeatClock { index: idx.clamp(-1e15, 1e15) as i64, since: (pos - idx) * interval, interval, beats_per, audio: false, strength: 1.0 })
 }
 
+/// The music clock of an effect with the Music Sync group: the number of the current hit, the
+/// seconds since it, the seconds between hits and its strength (0..1). `None` with sync off.
+pub(super) fn beat_now(e: &EffectInstance, cx: &FxCtx) -> Option<(i64, f64, f64, f64)> {
+    beat_clock(e, cx).map(|b| (b.index, b.since, b.interval, b.strength))
+}
+
 // ================================================================== Organic Shake
 
 #[derive(Clone, Copy)]

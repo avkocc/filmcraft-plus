@@ -20,6 +20,17 @@ Effekten und einem Build für **Intel Core Ultra 7 270K Plus + AMD Radeon RX 570
    Rechtsklick auf die App ▸ Öffnen). Meldet macOS „beschädigt“, einmal im Terminal:
    `xattr -dr com.apple.quarantine /Applications/FilmCraft.app`
 
+### MacBook / Mac mit M-Chip (M1 bis M5)
+
+1. Unter **Releases ▸ plus-latest** die Datei `FilmCraft-Plus-macos-apple-silicon.dmg` laden
+   (nicht die Intel-Datei: die läuft auf einem M-Chip nur langsam über Rosetta).
+2. DMG öffnen, **FilmCraft** in **Programme** ziehen und eine alte Version dabei ersetzen.
+3. Erster Start wie oben („Dennoch öffnen“).
+
+Dekodiert und exportiert wird über Apples **VideoToolbox** (H.264 und HEVC in Hardware),
+gezeichnet über **Metal**. Auf einem MacBook Air ohne Lüfter: für lange Projekte die
+Wiedergabe-Auflösung auf 1/2 stellen, dann bleibt es kühl und flüssig.
+
 Alle Plus-Effekte, Beat-Marker, Musik-Sync, YouTube-Vorgaben und Auto-Untertitel gibt es auch
 auf dem Mac. Vorschau und Effekte laufen über **Metal** auf der RX 5700, der Export über Apples
 **VideoToolbox** (siehe „Optimierungen“ unten).
@@ -290,6 +301,27 @@ ist eine weiche Kopf-und-Schultern-Form, kein pixelgenaues Freistellen. Bei sehr
 Unschärfe sieht man das an Haaren und Händen, die aus der Form ragen; dann den Fokusbereich
 größer oder den Übergang weicher stellen. Beide Effekte am besten direkt auf den Clip legen
 (nicht auf eine Einstellungsebene), dann läuft die Verfolgung ruhig.
+
+## Kick (Effekte ▸ FilmCraft Plus ▸ Kick)
+
+Effekte für Teaser, Shorts und Musikvideos, die auffallen sollen. Auf den Clip ziehen, fertig;
+die Regler stehen so, dass es sofort wirkt.
+
+| Effekt | Was er macht | Tipp |
+|---|---|---|
+| **Glitch-Treffer** | Kurze digitale Aussetzer: gerissene Zeilen, verschobene Blöcke, getrennte Farben. | **Sync to Music ▸ Every Beat** für Aussetzer im Takt, „Immer an“ für Dauer-Glitch. |
+| **Warp-Zoom** | Das Bild schießt mit Streifen aus der Mitte auf die Kamera zu. | Trifft am Clipanfang (gut auf jedem Schnitt) oder im Takt. |
+| **VHS-Kassette** | Alte Videokassette: Farbe läuft aus, Bild wackelt, Spurfehler, Rauschen. | „Spurfehler“ hoch für kaputtes Band. |
+| **Pixel sortieren** | Pixel rutschen zu Streifen nach Helligkeit. | „Ab/Bis Helligkeit“ mit Keyframes bewegen: das Bild schmilzt. |
+| **Wärmebild** | Wärmebildkamera, Nachtsicht, Röntgen oder Infrarotfilm. | Als kurzer Zwischenschnitt (5–10 Bilder) am stärksten. |
+| **LED-Wand** | Das Bild als Wand aus Lichtern, rund, eckig oder als RGB-Streifen. | Größe mit Keyframes von groß nach klein: das Bild „löst sich auf“. |
+| **Spiegel-Kaleidoskop** | Spiegelt das Bild um einen Punkt. | „Drehen“ lässt es von selbst rotieren. |
+
+**Glitch-Treffer** und **Warp-Zoom** haben die Gruppe **Music Sync**: Musikclip auswählen und
+**Marker ▸ Plus-Effekte mit Musik synchronisieren** trägt Tempo und ersten Schlag ein.
+
+Die Kick-Effekte rechnen auf der CPU (alle Kerne). Am teuersten ist Warp-Zoom, aber nur in den
+Bildern, in denen er gerade trifft.
 
 ## Animation (Effekte ▸ FilmCraft Plus ▸ Animation)
 

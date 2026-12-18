@@ -28,6 +28,7 @@ mod fast;
 pub(crate) mod follow;
 mod immersive;
 pub(crate) mod inout;
+mod kick;
 mod lights;
 mod plus;
 pub use plus::{LookOp, LookPass};
@@ -601,6 +602,13 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) -> bool {
         "chart" => chart::chart(img, e, cx),
         "auto_focus" => portrait::auto_focus(img, e, cx),
         "studio_light" => portrait::studio_light(img, e, cx),
+        "glitch_hit" => kick::glitch_hit(img, e, cx),
+        "warp_zoom" => kick::warp_zoom(img, e, cx),
+        "vhs_tape" => kick::vhs_tape(img, e, cx),
+        "pixel_sort" => kick::pixel_sort(img, e, cx),
+        "heat_vision" => kick::heat_vision(img, e, cx),
+        "led_wall" => kick::led_wall(img, e, cx),
+        "mirror_kaleidoscope" => kick::kaleidoscope(img, e, cx),
         id if id.starts_with("vr_") => immersive::apply(img, e, cx),
         _ => return false,
     }
