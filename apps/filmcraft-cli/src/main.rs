@@ -31,6 +31,7 @@ macro_rules! out {
 }
 
 mod args;
+mod claude;
 mod probe;
 mod project_lock;
 
@@ -98,7 +99,12 @@ SUBCOMMANDS
                                 media info as JSON, with MXF / Ogg / BWF details; with
                                 --image-sequence <media> is the first numbered still of a sequence
   bench-decode <media> [--frames N]
-  mcp                           MCP server on stdio (headless, or --bridge to the live app)
+  mcp                           MCP server on stdio (headless, or --bridge to the live app);
+                                with --app it drives the desktop app next to this program and
+                                starts it itself when a tool is first used (FilmCraft Plus)
+  connect-claude [--remove] [--config <file>]
+                                enter `mcp --app` into the Claude desktop app's local MCP servers,
+                                so Claude can edit in the running FilmCraft; --remove takes it out
   help                          this text
   --version                     print the version
 
@@ -329,6 +335,7 @@ async fn cli() {
         "export" => cli_export(&a).await,
         "render" => cli_render(&a).await,
         "mcp" => cli_mcp(&a).await,
+        "connect-claude" => cli_connect_claude(&a),
         other => usage(format!("unknown subcommand `{other}`")),
     }
 }
@@ -542,11 +549,58 @@ async fn cli_render(a: &Args) {
     diag(format_args!("rendered {}x{} in {:.1} ms → {out}", img.w, img.h, dt.as_secs_f64() * 1000.0));
 }
 
+/// `connect-claude`: one-time setup, so the Claude desktop app starts `mcp --app`.
+fn cli_connect_claude(a: &Args) {
+    if let Some(opt) = a.unknown_opt(&["--remove", "--config"]) {
+        usage(format!("unknown connect-claude option `{opt}`"));
+    }
+    let remove = a.flag("--remove");
+    let path = match a.opt("--config") {
+        Some(p) => std::path::PathBuf::from(p),
+        None => claude::config_path().unwrap_or_else(|e| fail(format!("connect-claude: {e}"))),
+    };
+    let cli = std::env::current_exe().unwrap_or_else(|e| fail(format!("connect-claude: cannot find this program: {e}")));
+    if !remove && let Err(e) = claude::app_binary() {
+        fail(format!("connect-claude: {e}"));
+    }
+    match claude::register(&path, &cli, remove) {
+        Ok(done) => outln!("{done}"),
+        Err(e) => fail(format!("connect-claude: {e}")),
+    }
+}
+
+/// `mcp --app`: a bridge to the desktop app next to this program, which is started (with a
+/// control port and a credential made here) when a tool first needs it, and again if the user
+/// closed it since.
+fn app_bridge() -> filmcraft_automation::FilmcraftMcp {
+    let app = claude::app_binary().unwrap_or_else(|e| fail(format!("mcp --app: {e}")));
+    let port = claude::free_port().unwrap_or_else(|e| fail(format!("mcp --app: {e}")));
+    let token = claude::token();
+    let last_start: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let for_app = token.clone();
+    let launcher: filmcraft_automation::Launcher = Box::new(move || {
+        let mut last = last_start.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // two requests at once start one app: the second waits for the first one's
+        if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(60)) {
+            return Ok(());
+        }
+        claude::start_app(&app, port, &for_app)?;
+        *last = Some(std::time::Instant::now());
+        Ok(())
+    });
+    let client = filmcraft_automation::BridgeClient::with_token(format!("127.0.0.1:{port}"), token).unwrap_or_else(|e| fail(format!("mcp --app: {e}")));
+    filmcraft_automation::FilmcraftMcp::with_bridge(client.with_launcher(launcher))
+}
+
 async fn cli_mcp(a: &Args) {
-    if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir"]) {
+    if let Some(opt) = a.unknown_opt(&["--bridge", "--app", "--project", "--demo", "--data-dir"]) {
         usage(format!("unknown mcp option `{opt}`"));
     }
+    if a.flag("--app") && a.opt("--bridge").is_some() {
+        usage("mcp: --app starts and drives the app itself; --bridge is for an app you started");
+    }
     let server = match a.opt("--bridge") {
+        _ if a.flag("--app") => app_bridge(),
         Some(addr) => filmcraft_automation::FilmcraftMcp::bridge(addr).unwrap_or_else(|e| usage(e)),
         None => match Backend::open(a) {
             Backend::Local(s) => filmcraft_automation::FilmcraftMcp::headless(*s),

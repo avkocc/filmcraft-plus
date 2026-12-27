@@ -56,13 +56,16 @@ jobs:
           # gives the CPU's picture (WARP stands in for a graphics card on the runner)
           cargo test --locked -p filmcraft-gpu --lib --target x86_64-pc-windows-msvc -- look_builder with_fxc the_effect_shader --nocapture
       - name: Build
-        run: cargo build --release --locked -p filmcraft --features whisper --target x86_64-pc-windows-msvc
+        run: cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/whisper --target x86_64-pc-windows-msvc
       - name: Package
         shell: pwsh
         run: |
           $out = "FilmCraft-Plus-windows-x64"
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item target/x86_64-pc-windows-msvc/release/filmcraft.exe "$out/FilmCraft Plus.exe"
+          # the CLI: `connect-claude` and the MCP server Claude starts (`mcp --app`)
+          Copy-Item target/x86_64-pc-windows-msvc/release/filmcraft-cli.exe "$out/filmcraft-cli.exe"
+          Set-Content -Path "$out/Mit Claude verbinden.cmd" -Encoding ascii -Value "@echo off`r`n`"%~dp0filmcraft-cli.exe`" connect-claude`r`necho.`r`npause"
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, ATTRIBUTION.md $out
           Copy-Item docs/plus.md "$out/LIESMICH.md"
           Compress-Archive -Path "$out/*" -DestinationPath "$out.zip" -Force

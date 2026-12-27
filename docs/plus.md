@@ -302,6 +302,35 @@ Unschärfe sieht man das an Haaren und Händen, die aus der Form ragen; dann den
 größer oder den Übergang weicher stellen. Beide Effekte am besten direkt auf den Clip legen
 (nicht auf eine Einstellungsebene), dann läuft die Verfolgung ruhig.
 
+## Mit Claude schneiden
+
+Claude kann das laufende FilmCraft bedienen: Medien importieren, schneiden, Effekte und
+Untertitel setzen, sich das Bild ansehen und exportieren. Dafür braucht es die **Claude-App für
+den Computer** (Mac oder Windows) auf demselben Rechner wie FilmCraft.
+
+**Einmal einrichten**
+
+- **Mac:** Im Terminal
+  `/Applications/FilmCraft.app/Contents/MacOS/filmcraft-cli connect-claude`
+- **Windows:** Im entpackten Ordner **„Mit Claude verbinden.cmd“** doppelklicken.
+
+Danach die Claude-App ganz beenden und neu öffnen. FilmCraft steht dann dort unter den lokalen
+MCP-Servern (`filmcraft`). Rückgängig: derselbe Befehl mit `--remove`.
+
+**Eine Sitzung**
+
+1. Claude-App öffnen und sagen, was geschnitten werden soll und wo das Material liegt.
+2. Claude startet FilmCraft selbst, sobald es das erste Werkzeug braucht. Ein schon offenes
+   FilmCraft vorher schließen, sonst laufen zwei.
+3. Du siehst jeden Schritt im FilmCraft-Fenster und kannst jederzeit selbst eingreifen;
+   **Bearbeiten ▸ Rückgängig** nimmt auch Claudes Schritte zurück.
+
+Was dabei passiert: Der Eintrag startet `filmcraft-cli mcp --app`. Das öffnet FilmCraft mit einer
+Steuerschnittstelle, die nur auf diesem Rechner erreichbar ist (127.0.0.1) und ein Kennwort
+verlangt, das für jede Sitzung neu gewürfelt wird und in keiner Datei steht. Der Eintrag in der
+Claude-Konfiguration enthält nur den Pfad zum Programm; die Datei von vorher bleibt als `.bak`
+daneben liegen.
+
 ## Kick (Effekte ▸ FilmCraft Plus ▸ Kick)
 
 Effekte für Teaser, Shorts und Musikvideos, die auffallen sollen. Auf den Clip ziehen, fertig;

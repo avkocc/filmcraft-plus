@@ -27,7 +27,15 @@ pub struct BridgeClient {
     /// never holds up the others or leaves its late reply for the next one to read (#1538).
     idle: Mutex<Vec<Conn>>,
     next_id: AtomicU64,
+    /// Starts the app when nothing answers at `addr` ([`with_launcher`](Self::with_launcher)).
+    launcher: Option<Launcher>,
 }
+
+/// Starts the desktop app listening at the bridge's address (`Err`: why it could not).
+pub type Launcher = Box<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+/// How long a freshly started app gets to open its control server.
+const LAUNCH_WAIT: Duration = Duration::from_secs(45);
 
 impl BridgeClient {
     /// `addr` such as `127.0.0.1:9876` (loopback only). Reads `FILMCRAFT_CONTROL_TOKEN`
@@ -38,7 +46,25 @@ impl BridgeClient {
         if !matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1") {
             return Err(AutomationError::BadRequest(format!("bridge address must be loopback, got `{addr}`")));
         }
-        Ok(Self { addr, token: std::env::var("FILMCRAFT_CONTROL_TOKEN").ok(), idle: Mutex::new(Vec::new()), next_id: AtomicU64::new(1) })
+        Ok(Self { addr, token: std::env::var("FILMCRAFT_CONTROL_TOKEN").ok(), idle: Mutex::new(Vec::new()), next_id: AtomicU64::new(1), launcher: None })
+    }
+
+    /// Start the app on demand: when a request finds nothing listening, `launcher` runs once
+    /// and the request waits for the app's control server instead of failing. So an MCP client
+    /// that starts this bridge with every session opens FilmCraft only when it is first used,
+    /// and again after the user closed it.
+    pub fn with_launcher(mut self, launcher: Launcher) -> Self {
+        self.launcher = Some(launcher);
+        self
+    }
+
+    /// [`new`](Self::new) with the credential given directly: for a caller that started the app
+    /// itself and made the token for it (`filmcraft-cli mcp --app`), so it is in no environment
+    /// but the app's.
+    pub fn with_token(addr: impl Into<String>, token: impl Into<String>) -> Result<Self, AutomationError> {
+        let mut client = Self::new(addr)?;
+        client.token = Some(token.into());
+        Ok(client)
     }
 
     /// Run engine command `id` in the app. A blocking export (`file.exportMedia` with
@@ -120,6 +146,27 @@ impl BridgeClient {
     }
 
     async fn connect(&self) -> Result<Conn, AutomationError> {
+        let Some(launcher) = &self.launcher else { return self.connect_once().await };
+        if let Ok(conn) = self.connect_once().await {
+            return Ok(conn);
+        }
+        launcher().map_err(|e| AutomationError::Bridge(format!("could not start FilmCraft: {e}")))?;
+        let deadline = tokio::time::Instant::now() + LAUNCH_WAIT;
+        loop {
+            match self.connect_once().await {
+                Ok(conn) => return Ok(conn),
+                Err(e) if tokio::time::Instant::now() >= deadline => {
+                    return Err(AutomationError::Bridge(format!(
+                        "FilmCraft was started but its control server did not answer within {} s ({e})",
+                        LAUNCH_WAIT.as_secs()
+                    )));
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(250)).await,
+            }
+        }
+    }
+
+    async fn connect_once(&self) -> Result<Conn, AutomationError> {
         let s = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(&self.addr))
             .await
             .map_err(|_| AutomationError::Bridge(format!("timed out connecting to {}", self.addr)))?
@@ -137,6 +184,50 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use tokio::net::TcpListener;
+
+    /// With a launcher, a request that finds nothing listening starts the app (once) and waits
+    /// for it; the token given directly is the one sent.
+    #[tokio::test]
+    async fn a_launcher_starts_the_app_when_nothing_listens() {
+        // a free port: bind, note it, let it go
+        let probe = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = probe.local_addr().expect("addr").to_string();
+        drop(probe);
+        let launched = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (count, at) = (launched.clone(), addr.clone());
+        let launcher: Launcher = Box::new(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+            let at = at.clone();
+            // "the app": answers one request a moment later
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                let listener = TcpListener::bind(&at).await.expect("bind");
+                let (stream, _) = listener.accept().await.expect("accept");
+                let (r, mut w) = stream.into_split();
+                let mut line = String::new();
+                BufReader::new(r).read_line(&mut line).await.expect("read");
+                let req: Value = serde_json::from_str(&line).expect("json");
+                assert_eq!(req["token"], "ab".repeat(32));
+                w.write_all(format!("{}\n", json!({"id": req["id"], "ok": true, "result": {"pong": true}})).as_bytes()).await.expect("write");
+            });
+            Ok(())
+        });
+        let client = BridgeClient::with_token(addr, "ab".repeat(32)).expect("client").with_launcher(launcher);
+        let reply = client.call("app.ping", json!({})).await.expect("reply");
+        assert_eq!(reply["pong"], true);
+        assert_eq!(launched.load(Ordering::SeqCst), 1);
+    }
+
+    /// A launcher that fails is reported, not waited for.
+    #[tokio::test]
+    async fn a_failing_launcher_is_reported() {
+        let probe = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = probe.local_addr().expect("addr").to_string();
+        drop(probe);
+        let client = BridgeClient::new(addr).expect("client").with_launcher(Box::new(|| Err("no app here".into())));
+        let err = client.call("app.ping", json!({})).await.expect_err("fails").to_string();
+        assert!(err.contains("could not start FilmCraft") && err.contains("no app here"), "{err}");
+    }
 
     /// A stand-in for the app's control server: the export starts job 7, which `jobs.list` reports
     /// running twice and then finished with `result`. Every request is recorded.

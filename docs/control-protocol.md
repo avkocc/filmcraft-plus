@@ -196,6 +196,11 @@ Ctrl), `Ctrl` (macOS ⌃), `Alt`, `Shift`. The dialog (Edit ▸ Keyboard Shortcu
 `shortcuts.*` (`shortcuts.key.K`, `shortcuts.cell.<command>`, `shortcuts.ok`, …).
 
 ## MCP
+FilmCraft Plus: `filmcraft-cli mcp --app` bridges to the desktop app next to the CLI and starts it
+itself (free loopback port, a token made for that run and passed only in the app's environment)
+when a tool first needs it. `filmcraft-cli connect-claude [--remove]` enters that server into the
+Claude desktop app's `claude_desktop_config.json`, keeping the other entries and a `.bak` copy.
+
 `filmcraft-cli mcp` serves MCP on stdio: headless (in-process session; `--demo` / `--project p.fcproj`)
 or `--bridge 127.0.0.1:9876` to drive the running app. Tools: `command_list`, `command_run`,
 `command_batch`, `doc_inspect`, `render_preview`, `project_inspect`, `sequence_inspect`, `media_import`,
