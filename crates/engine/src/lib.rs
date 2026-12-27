@@ -42,6 +42,7 @@ pub mod paste_media;
 pub mod perf;
 pub mod plus;
 pub mod plus_captions;
+pub mod plus_highlights;
 pub mod plus_project;
 pub mod plus_sounds;
 pub mod plus_vertical;

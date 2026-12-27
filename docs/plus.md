@@ -302,6 +302,30 @@ Unschärfe sieht man das an Haaren und Händen, die aus der Form ragen; dann den
 größer oder den Übergang weicher stellen. Beide Effekte am besten direkt auf den Clip legen
 (nicht auf eine Einstellungsebene), dann läuft die Verfolgung ruhig.
 
+## Highlights finden (Sequenz ▸ Highlights)
+
+Spart das Durchspulen von Rohmaterial. Alle Rohclips in eine Sequenz legen (einfach
+hintereinander), dann:
+
+- **Highlights finden und Sequenz bauen:** markiert die stärksten Stellen und öffnet eine neue
+  Sequenz „… Highlights“, in der nur diese Stellen hintereinander liegen. Die Rohsequenz bleibt
+  unverändert.
+- **Nur Highlights markieren:** setzt nur die Marker (orange = Ton, türkis = Bewegung).
+
+Sind Clips ausgewählt, werden nur die untersucht, sonst alle. Voreinstellung: 8 Stellen zu je
+3 Sekunden, höchstens 30 Minuten Material auf einmal.
+
+**Woran es Stellen erkennt:** laute Momente, plötzliche Sprünge im Ton und viel Bewegung im
+Bild, jeweils verglichen mit dem ganzen Material. **Was es nicht erkennt:** Inhalt. Ein guter
+Spruch, leise gesagt in einem ruhigen Bild, wird nicht gefunden; ein Windstoß am Mikro oder ein
+Kameraschwenk vielleicht schon. Es liefert Kandidaten, die Auswahl bleibt bei dir.
+
+Während der Analyse reagiert FilmCraft nicht (das Material wird einmal komplett gelesen). Alles
+läuft auf deinem Rechner, es wird nichts hochgeladen.
+
+Über die Steuerschnittstelle lassen sich Anzahl, Länge und Gewichtung setzen:
+`sequence.findHighlights {"count": 12, "seconds": 2, "sound": 30, "motion": 70}`.
+
 ## Mit Claude schneiden
 
 Claude kann das laufende FilmCraft bedienen: Medien importieren, schneiden, Effekte und

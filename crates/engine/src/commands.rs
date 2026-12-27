@@ -4053,6 +4053,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::plus_captions::commands());
     v.extend(crate::plus_project::commands());
     v.extend(crate::plus_vertical::commands());
+    v.extend(crate::plus_highlights::commands());
     v.extend(crate::plus_sounds::commands());
     v.extend(crate::voiceover::commands());
     v.extend(crate::narration::commands());
