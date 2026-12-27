@@ -184,6 +184,11 @@ ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
 # A bare Mach-O can't carry a stapled ticket; Gatekeeper looks the notarization up online.
 if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
 
-"$WORK/bin/filmcraft-cli" --version
+# (a build for Apple Silicon made on an Intel Mac cannot run here)
+if [[ "$ARCH" = aarch64 && "$(uname -m)" = x86_64 ]]; then
+  echo "==> not run on this machine: filmcraft-cli is built for Apple Silicon"
+else
+  "$WORK/bin/filmcraft-cli" --version
+fi
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"

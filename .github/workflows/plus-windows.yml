@@ -107,8 +107,10 @@ jobs:
           path: FilmCraft-Plus-macos-intel.dmg
 
   macos-apple-silicon:
-    # MacBooks and Macs with an M chip (M1 to M5): a native build, no Rosetta
-    runs-on: macos-15
+    # MacBooks and Macs with an M chip (M1 to M5): a native build, no Rosetta. Cross-compiled on
+    # the Intel runner: GitHub's Apple Silicon runners were not available for hours at a time
+    # ("The job was not acquired by Runner"), which held back the whole release.
+    runs-on: macos-15-intel
     timeout-minutes: 120
     env:
       # every M chip has at least what the M1 has
@@ -134,16 +136,9 @@ jobs:
         run: |
           packaging/macos/package.sh --arch aarch64 --skip-build
           cp dist/release/filmcraft-*-macos-aarch64.dmg FilmCraft-Plus-macos-apple-silicon.dmg
-      - name: Look Builder on Metal (reported in the release notes, does not stop the build)
+      - name: Note for the release (no Metal test, an Apple Silicon build cannot run on this runner)
         run: |
-          set +e
-          cargo test --release --locked -p filmcraft-gpu --lib --target aarch64-apple-darwin -- look_builder the_effect_shader --nocapture > metal.log 2>&1
-          code=$?
-          {
-            echo "Look Builder auf Metal (Apple-Grafik des Build-Servers): $([ $code -eq 0 ] && echo bestanden || echo "FEHLGESCHLAGEN ($code)")"
-            grep -E "look builder|no GPU adapter|no effect stage|test result|panicked|^error" metal.log | sort -u | head -20
-          } > metal-test.txt
-          cat metal-test.txt
+          echo "Look Builder auf Metal: auf dem Build-Server nicht gelaufen (Apple-Silicon-Build, auf einem Intel-Server gebaut)." > metal-test.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FilmCraft-Plus-macos-apple-silicon
@@ -152,7 +147,9 @@ jobs:
             metal-test.txt
 
   release:
-    if: github.event_name == 'push'
+    # A release needs Windows and the Intel Mac build; the Apple Silicon build joins when it was
+    # made, and its absence is said in the notes instead of holding everything back.
+    if: always() && github.event_name == 'push' && needs.windows.result == 'success' && needs.macos.result == 'success'
     needs: [windows, macos, macos-apple-silicon]
     runs-on: ubuntu-latest
     steps:
@@ -178,7 +175,13 @@ jobs:
             cat metal-test.txt 2>/dev/null || echo "kein Metal-Test"
             echo '```'
           } > notes.md
-          gh release create plus-latest FilmCraft-Plus-windows-x64.zip FilmCraft-Plus-macos-intel.dmg FilmCraft-Plus-macos-apple-silicon.dmg \
+          files=(FilmCraft-Plus-windows-x64.zip FilmCraft-Plus-macos-intel.dmg)
+          if [ -f FilmCraft-Plus-macos-apple-silicon.dmg ]; then
+            files+=(FilmCraft-Plus-macos-apple-silicon.dmg)
+          else
+            echo "**Der Build für Macs mit M-Chip ist diesmal fehlgeschlagen und fehlt in diesem Release.**" >> notes.md
+          fi
+          gh release create plus-latest "${files[@]}" \
             --target "$GITHUB_SHA" \
             --title "FilmCraft Plus (neuester Stand)" \
             --notes-file notes.md \
